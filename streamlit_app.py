@@ -129,5 +129,32 @@ if "hour_band" in df.columns and "on_time" in df.columns:
     )
     st.plotly_chart(fig, use_container_width=True)
 
+# City-wise Night vs Day Contribution Margin
+st.subheader("City-wise Contribution Margin: Night vs Day")
+
+city_hour_margin = (
+    df.groupby(["city", "hour_band"])["contribution_margin"]
+    .sum()
+    .reset_index()
+)
+
+fig5 = px.bar(
+    city_hour_margin,
+    x="city",
+    y="contribution_margin",
+    color="hour_band",
+    barmode="group",
+    title="Contribution Margin by City: Night vs Day",
+    labels={
+        "city": "City",
+        "contribution_margin": "Contribution Margin (₹)",
+        "hour_band": "Hour Band"
+    }
+)
+
+st.plotly_chart(fig5, use_container_width=True)
+
+# NEW CHART GOES HERE
+
 st.divider()
 st.caption("Zippto Night Owl | Data Analyst (Gen AI) Project")
