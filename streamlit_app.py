@@ -78,7 +78,7 @@ on_time_rate = (
 st.header("Key Performance Indicators")
 
 c1, c2, c3 = st.columns(3)
-c1.metric("Total Orders", f"{total_orders:,}")
+c1.metric("Orders Since Launch", f"{total_orders:,}")
 c2.metric("Net GMV", f"₹{net_gmv:,.2f}")
 c3.metric("Average Order Value", f"₹{aov:,.2f}")
 
