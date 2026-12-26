@@ -215,4 +215,39 @@ st.info(
 # NEW CHART GOES HERE
 
 st.divider()
+
+st.subheader("Statistical Significance of Experiment")
+
+significance_data = pd.DataFrame({
+    "Metric": [
+        "Conversion Rate",
+        "Order Frequency",
+        "Average Order Value",
+        "Contribution Margin per User"
+    ],
+    "P-Value": [
+        "0.3773",
+        "1.66e-10",
+        "0.8845",
+        "2.42e-252"
+    ],
+    "Result": [
+        "Not Significant",
+        "Significant",
+        "Not Significant",
+        "Significant"
+    ]
+})
+
+st.dataframe(
+    significance_data,
+    use_container_width=True,
+    hide_index=True
+)
+
+st.caption(
+    "Significance level: 5% (p < 0.05). "
+    "Statistical significance does not automatically imply business profitability."
+)
+
 st.caption("Zippto Night Owl | Data Analyst (Gen AI) Project")
