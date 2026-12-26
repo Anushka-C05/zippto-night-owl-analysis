@@ -327,6 +327,15 @@ fig6 = px.line(
 
 st.plotly_chart(fig6, use_container_width=True)
 
+st.subheader("Weekly Experiment Order Totals")
+
+total_check = (
+    weekly_summary.groupby("experiment_group")["night_orders"]
+    .sum()
+    .reset_index()
+)
+
+st.dataframe(total_check, use_container_width=True, hide_index=True)
 
 
 st.caption("Zippto Night Owl | Data Analyst (Gen AI) Project")
