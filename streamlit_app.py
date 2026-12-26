@@ -61,9 +61,13 @@ net_gmv = df["net_gmv"].sum()
 aov = df["gmv"].mean()
 total_margin = df["contribution_margin"].sum()
 
+night_df = df[df["hour_band"] == "Night"]
+
 repeat_rate = (
-    df.groupby("customer_id")["order_id"].nunique().ge(2).mean() * 100
-    if "customer_id" in df.columns and len(df) > 0 else 0
+    night_df.groupby("customer_id")["order_id"]
+    .nunique().ge(2).mean() * 100
+    if "customer_id" in night_df.columns and len(night_df) > 0
+    else 0
 )
 
 on_time_rate = (
@@ -80,7 +84,7 @@ c3.metric("Average Order Value", f"₹{aov:,.2f}")
 
 c4, c5, c6 = st.columns(3)
 c4.metric("Contribution Margin", f"₹{total_margin:,.2f}")
-c5.metric("Repeat Customer Rate", f"{repeat_rate:.2f}%")
+c5.metric("Night Repeat Rate", f"{repeat_rate:.2f}%")
 c6.metric("On-Time Delivery Rate", f"{on_time_rate:.2f}%")
 
 st.divider()
