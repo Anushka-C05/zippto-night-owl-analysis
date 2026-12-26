@@ -279,51 +279,6 @@ st.dataframe(
     hide_index=True
 )
 
-# Weekly Experiment Trends
-st.divider()
-st.header("Weekly Experiment Trends")
 
-weekly_data = df[
-    (df["hour_band"] == "Night") &
-    (df["experiment_group"].isin(["control", "free_delivery"]))
-].copy()
-
-weekly_summary = (
-    weekly_data.groupby(["week", "experiment_group"])["order_id"]
-    .nunique()
-    .reset_index(name="night_orders")
-)
-
-weekly_users = (
-    weekly_data.groupby(["week", "experiment_group"])["customer_id"]
-    .nunique()
-    .reset_index(name="active_customers")
-)
-
-weekly_summary = weekly_summary.merge(
-    weekly_users,
-    on=["week", "experiment_group"]
-)
-
-weekly_summary["orders_per_customer"] = (
-    weekly_summary["night_orders"] /
-    weekly_summary["active_customers"]
-)
-
-fig6 = px.line(
-    weekly_summary,
-    x="week",
-    y="orders_per_customer",
-    color="experiment_group",
-    markers=True,
-    title="Weekly Night Orders per Active Customer",
-    labels={
-        "week": "Week",
-        "orders_per_customer": "Orders per Active Customer",
-        "experiment_group": "Experiment Group"
-    }
-)
-
-st.plotly_chart(fig6, use_container_width=True)
 
 st.caption("Zippto Night Owl | Data Analyst (Gen AI) Project")
