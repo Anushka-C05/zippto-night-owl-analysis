@@ -327,6 +327,34 @@ fig6 = px.line(
 
 st.plotly_chart(fig6, use_container_width=True)
 
+# Weekly Free Delivery Lift
+weekly_pivot = weekly_summary.pivot(
+    index="week",
+    columns="experiment_group",
+    values="orders_per_assigned_user"
+).reset_index()
+
+weekly_pivot["lift_percent"] = (
+    (weekly_pivot["free_delivery"] - weekly_pivot["control"])
+    / weekly_pivot["control"]
+) * 100
+
+st.subheader("Weekly Free Delivery Lift (%)")
+
+st.dataframe(
+    weekly_pivot[["week", "lift_percent"]].round(2),
+    use_container_width=True,
+    hide_index=True
+)
+
+first_week_lift = weekly_pivot["lift_percent"].iloc[0]
+last_week_lift = weekly_pivot["lift_percent"].iloc[-1]
+
+st.metric(
+    "Change in Lift: First to Last Week",
+    f"{last_week_lift - first_week_lift:+.2f} percentage points"
+)
+
 st.subheader("Weekly Experiment Order Totals")
 
 total_check = (
