@@ -1,1 +1,131 @@
 
+
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+
+st.set_page_config(
+    page_title="Zippto Night Owl",
+    page_icon="🌙",
+    layout="wide"
+)
+
+st.title("🌙 Zippto Night Owl")
+st.subheader("Are late-night orders making or losing money?")
+
+@st.cache_data
+def load_data():
+    return pd.read_csv(
+        "data/cleaned_orders.csv.gz",
+        compression="gzip"
+    )
+
+df = load_data()
+
+# Filters
+st.sidebar.header("Dashboard Filters")
+
+if "city" in df.columns:
+    cities = st.sidebar.multiselect(
+        "City",
+        sorted(df["city"].dropna().unique()),
+        default=sorted(df["city"].dropna().unique())
+    )
+    df = df[df["city"].isin(cities)]
+
+if "week" in df.columns:
+    weeks = st.sidebar.multiselect(
+        "Week",
+        sorted(df["week"].dropna().unique()),
+        default=sorted(df["week"].dropna().unique())
+    )
+    df = df[df["week"].isin(weeks)]
+
+if "hour_band" in df.columns:
+    bands = st.sidebar.multiselect(
+        "Hour Band",
+        sorted(df["hour_band"].dropna().unique()),
+        default=sorted(df["hour_band"].dropna().unique())
+    )
+    df = df[df["hour_band"].isin(bands)]
+
+if "experiment_group" in df.columns:
+    groups = st.sidebar.multiselect(
+        "Experiment Group",
+        sorted(df["experiment_group"].dropna().unique()),
+        default=sorted(df["experiment_group"].dropna().unique())
+    )
+    df = df[df["experiment_group"].isin(groups)]
+
+# KPI calculations
+total_orders = df["order_id"].nunique()
+net_gmv = df["net_gmv"].sum()
+aov = df["gmv"].mean()
+total_margin = df["contribution_margin"].sum()
+
+repeat_rate = (
+    df.groupby("customer_id")["order_id"].nunique().ge(2).mean() * 100
+    if "customer_id" in df.columns and len(df) > 0 else 0
+)
+
+on_time_rate = (
+    df["on_time"].eq(True).mean() * 100
+    if "on_time" in df.columns and len(df) > 0 else 0
+)
+
+st.header("Key Performance Indicators")
+
+c1, c2, c3 = st.columns(3)
+c1.metric("Total Orders", f"{total_orders:,}")
+c2.metric("Net GMV", f"₹{net_gmv:,.2f}")
+c3.metric("Average Order Value", f"₹{aov:,.2f}")
+
+c4, c5, c6 = st.columns(3)
+c4.metric("Contribution Margin", f"₹{total_margin:,.2f}")
+c5.metric("Repeat Customer Rate", f"{repeat_rate:.2f}%")
+c6.metric("On-Time Delivery Rate", f"{on_time_rate:.2f}%")
+
+st.divider()
+st.header("Performance Analysis")
+
+if "hour_band" in df.columns and "order_id" in df.columns:
+    orders = df.groupby("hour_band")["order_id"].nunique().reset_index()
+    fig = px.bar(
+        orders, x="hour_band", y="order_id",
+        title="Orders: Night vs Day",
+        labels={"order_id": "Orders", "hour_band": "Hour Band"}
+    )
+    st.plotly_chart(fig, use_container_width=True)
+
+if "city" in df.columns and "contribution_margin" in df.columns:
+    city_margin = df.groupby("city")["contribution_margin"].sum().reset_index()
+    fig = px.bar(
+        city_margin, x="contribution_margin", y="city",
+        orientation="h",
+        title="Contribution Margin by City"
+    )
+    st.plotly_chart(fig, use_container_width=True)
+
+if "hour_band" in df.columns and "gmv" in df.columns:
+    aov_data = df.groupby("hour_band")["gmv"].mean().reset_index()
+    fig = px.bar(
+        aov_data, x="hour_band", y="gmv",
+        title="Average Order Value: Night vs Day"
+    )
+    st.plotly_chart(fig, use_container_width=True)
+
+if "hour_band" in df.columns and "on_time" in df.columns:
+    ontime_data = (
+        df.groupby("hour_band")["on_time"]
+        .apply(lambda x: x.eq(True).mean() * 100)
+        .reset_index(name="on_time_rate")
+    )
+    fig = px.bar(
+        ontime_data, x="hour_band", y="on_time_rate",
+        title="On-Time Delivery Rate: Night vs Day",
+        labels={"on_time_rate": "On-Time Rate (%)"}
+    )
+    st.plotly_chart(fig, use_container_width=True)
+
+st.divider()
+st.caption("Zippto Night Owl | Data Analyst (Gen AI) Project")
