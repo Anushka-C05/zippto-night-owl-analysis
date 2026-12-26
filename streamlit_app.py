@@ -154,6 +154,64 @@ fig5 = px.bar(
 
 st.plotly_chart(fig5, use_container_width=True)
 
+
+# Experiment Analysis
+st.divider()
+st.header("Free Delivery Experiment Analysis")
+
+st.write(
+    "Comparison between customers assigned to the Control "
+    "and Free Delivery groups."
+)
+
+experiment_data = pd.DataFrame({
+    "Metric": [
+        "Conversion Rate",
+        "Night Orders per Assigned User",
+        "Average Order Value (₹)",
+        "Contribution Margin per Assigned User (₹)"
+    ],
+    "Control": [
+        "21.18%",
+        "0.6501",
+        "474.34",
+        "-6.18"
+    ],
+    "Free Delivery": [
+        "21.53%",
+        "0.7467",
+        "473.89",
+        "-25.56"
+    ]
+})
+
+st.dataframe(experiment_data, use_container_width=True, hide_index=True)
+
+st.subheader("Key Experiment Findings")
+
+col1, col2, col3 = st.columns(3)
+
+col1.metric(
+    "Order Frequency Lift",
+    "+14.85%"
+)
+
+col2.metric(
+    "Conversion Rate Difference",
+    "+0.35 percentage points"
+)
+
+col3.metric(
+    "Margin Impact per User",
+    "₹-19.38"
+)
+
+st.info(
+    "Free delivery significantly increased order frequency, "
+    "but reduced contribution margin per assigned user. "
+    "Conversion rate and AOV differences were not statistically significant."
+)
+
 # NEW CHART GOES HERE
 
 st.divider()
