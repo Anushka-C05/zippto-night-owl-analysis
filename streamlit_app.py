@@ -14,7 +14,7 @@ st.subheader("Are late-night orders making or losing money?")
 @st.cache_data
 def load_data():
     return pd.read_csv(
-        "data/cleaned_orders.csv.gz",
+        "data/zippto_dashboard_data.csv.gz",
         compression="gzip"
     )
 
