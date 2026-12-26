@@ -279,6 +279,54 @@ st.dataframe(
     hide_index=True
 )
 
+# Weekly Experiment Trends
+st.divider()
+st.header("Weekly Experiment Trends")
+
+# Load complete dataset, independent of sidebar filters
+weekly_df = load_data()
+
+weekly_night = weekly_df[
+    weekly_df["hour_band"] == "Night"
+].copy()
+
+weekly_summary = (
+    weekly_night.groupby(["week", "experiment_group"])["order_id"]
+    .nunique()
+    .reset_index(name="night_orders")
+)
+
+# Original experiment assignment counts
+assigned_users = {
+    "control": 20902,
+    "free_delivery": 21098
+}
+
+weekly_summary["assigned_users"] = (
+    weekly_summary["experiment_group"].map(assigned_users)
+)
+
+weekly_summary["orders_per_assigned_user"] = (
+    weekly_summary["night_orders"] /
+    weekly_summary["assigned_users"]
+)
+
+fig6 = px.line(
+    weekly_summary,
+    x="week",
+    y="orders_per_assigned_user",
+    color="experiment_group",
+    markers=True,
+    title="Weekly Night Orders per Assigned User",
+    labels={
+        "week": "Week",
+        "orders_per_assigned_user": "Orders per Assigned User",
+        "experiment_group": "Experiment Group"
+    }
+)
+
+st.plotly_chart(fig6, use_container_width=True)
+
 
 
 st.caption("Zippto Night Owl | Data Analyst (Gen AI) Project")
