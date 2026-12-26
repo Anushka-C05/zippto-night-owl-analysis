@@ -250,4 +250,33 @@ st.caption(
     "Statistical significance does not automatically imply business profitability."
 )
 
+st.subheader("95% Confidence Intervals")
+
+ci_data = pd.DataFrame({
+    "Metric": [
+        "Conversion Rate Difference",
+        "Order Frequency Difference",
+        "AOV Difference (₹)",
+        "Margin per User Difference (₹)"
+    ],
+    "Lower Bound": [
+        "-0.43 percentage points",
+        "0.06696",
+        "-6.448",
+        "-20.491"
+    ],
+    "Upper Bound": [
+        "1.14 percentage points",
+        "0.12619",
+        "5.558",
+        "-18.271"
+    ]
+})
+
+st.dataframe(
+    ci_data,
+    use_container_width=True,
+    hide_index=True
+)
+
 st.caption("Zippto Night Owl | Data Analyst (Gen AI) Project")
