@@ -367,3 +367,391 @@ st.dataframe(total_check, use_container_width=True, hide_index=True)
 
 
 st.caption("Zippto Night Owl | Data Analyst (Gen AI) Project")
+
+
+# ============================================================
+# OPTIONAL TASK 3: ZIPPTO ASK-DATA CHAT
+# Dataset-grounded conversational analytics assistant
+# ============================================================
+
+st.divider()
+st.header("🤖 Ask-Data Chat")
+st.write(
+    "Ask questions about Zippto's orders, profitability, "
+    "cities, delivery performance and experiment results."
+)
+
+st.caption(
+    "Answers use the project dataset and verified analysis results. "
+    "Dashboard filters are applied to dataset-based answers."
+)
+
+
+def answer_zippto_question(question, data):
+
+    q = question.lower().strip()
+
+    if data.empty:
+        return "No data is available under the currently selected dashboard filters."
+
+    d = data.copy()
+
+    # Standardize order identifier
+    if "order_id" in d.columns:
+        d["_order_key"] = d["order_id"].astype(str)
+    else:
+        d["_order_key"] = d.index.astype(str)
+
+    # Identify night orders
+    if "hour_band" in d.columns:
+        night = d[
+            d["hour_band"].astype(str).str.strip().str.lower() == "night"
+        ].copy()
+    else:
+        night = d.iloc[0:0].copy()
+
+    # --------------------------------------------------------
+    # 1. EXPERIMENT QUESTIONS
+    # These are verified full-project experiment results.
+    # --------------------------------------------------------
+
+    if any(word in q for word in [
+        "experiment", "free delivery", "free-delivery",
+        "control group", "promotion"
+    ]):
+
+        if any(word in q for word in ["profitable", "profit", "margin"]):
+            return (
+                "Free delivery increased night-order frequency by 14.85%, "
+                "but reduced contribution margin per assigned user by ₹19.38. "
+                "The margin impact was statistically significant. "
+                "Therefore, free delivery increased engagement but was "
+                "not financially attractive under the tested conditions."
+            )
+
+        return (
+            "Experiment findings:\n\n"
+            "• Control conversion rate: 21.18%\n"
+            "• Free-delivery conversion rate: 21.53%\n"
+            "• Conversion difference: +0.35 percentage points "
+            "(not statistically significant)\n"
+            "• Night orders per assigned user: 0.6501 (Control) "
+            "vs 0.7467 (Free Delivery)\n"
+            "• Frequency lift: +14.85% (significant)\n"
+            "• AOV: ₹474.34 (Control) vs ₹473.89 (Free Delivery)\n"
+            "• Margin per assigned user: -₹6.18 (Control) "
+            "vs -₹25.56 (Free Delivery)\n\n"
+            "Conclusion: Free delivery increased ordering frequency "
+            "but significantly worsened contribution margin."
+        )
+
+    # --------------------------------------------------------
+    # 2. FORECAST QUESTIONS
+    # --------------------------------------------------------
+
+    if any(word in q for word in ["forecast", "predict", "next four weeks"]):
+
+        return (
+            "Four-week historical forecast exercise:\n\n"
+            "• Selected method: 4-Week Moving Average\n"
+            "• Validation MAE: 89.12 orders\n"
+            "• Forecast per week: approximately 3,570 night orders\n"
+            "• Total forecast: 14,280 night orders\n"
+            "• Forecast period: 23 November to 14 December 2026\n\n"
+            "This forecast was based on eight complete historical weeks "
+            "ending 16 November 2026. It is a historical forecast exercise, "
+            "not a current future prediction."
+        )
+
+    # --------------------------------------------------------
+    # 3. DAY OF WEEK / WEEKEND QUESTIONS
+    # --------------------------------------------------------
+
+    date_col = next(
+        (c for c in [
+            "created_at_ist", "order_date",
+            "created_at", "order_timestamp", "date"
+        ] if c in night.columns),
+        None
+    )
+
+    day_words = [
+        "weekday", "weekend", "day of week",
+        "which day", "saturday", "sunday",
+        "monday", "tuesday", "wednesday",
+        "thursday", "friday"
+    ]
+
+    if any(word in q for word in day_words):
+
+        if date_col is None:
+            return "A date column is unavailable, so day-of-week analysis cannot be calculated."
+
+        dates = pd.to_datetime(night[date_col], errors="coerce")
+        valid = night.loc[dates.notna()].copy()
+        valid["_date"] = dates[dates.notna()].dt.date
+
+        if valid.empty:
+            return "No valid night-order dates are available."
+
+        daily = valid.groupby("_date").size().reset_index(name="orders")
+        daily["_day"] = pd.to_datetime(daily["_date"])
+        daily["_day_name"] = daily["_day"].dt.day_name()
+        daily["_day_type"] = np.where(
+            daily["_day"].dt.dayofweek >= 5,
+            "Weekend",
+            "Weekday"
+        )
+
+        if "weekend" in q or "weekday" in q:
+
+            comparison = daily.groupby("_day_type")["orders"].mean()
+
+            return (
+                "Average night orders per observed calendar day:\n\n"
+                + comparison.round(2).to_string()
+                + "\n\nThis comparison uses observed dates in the currently "
+                "selected dataset."
+            )
+
+        by_day = (
+            valid.assign(
+                _day_name=pd.to_datetime(valid["_date"]).dt.day_name()
+            )
+            .groupby("_day_name")
+            .size()
+            .sort_values(ascending=False)
+        )
+
+        return (
+            "Night orders by day of week:\n\n"
+            + by_day.to_string()
+            + f"\n\nHighest observed day: {by_day.index[0]} "
+            f"({int(by_day.iloc[0]):,} orders)."
+        )
+
+    # --------------------------------------------------------
+    # 4. CITY QUESTIONS
+    # --------------------------------------------------------
+
+    if "city" in q or "which location" in q:
+
+        if "city" not in night.columns:
+            return "City information is unavailable."
+
+        if "contribution_margin" in night.columns:
+
+            city_stats = (
+                night.groupby("city")
+                .agg(
+                    orders=("_order_key", "nunique"),
+                    avg_margin=("contribution_margin", "mean"),
+                    total_margin=("contribution_margin", "sum")
+                )
+                .sort_values("avg_margin")
+            )
+
+            if any(word in q for word in [
+                "worst", "lowest", "loss", "least"
+            ]):
+                result = city_stats.iloc[0]
+                return (
+                    f"Worst night contribution margin per order: "
+                    f"{city_stats.index[0]}.\n\n"
+                    f"Average margin per order: ₹{result['avg_margin']:.2f}\n"
+                    f"Total margin: ₹{result['total_margin']:,.2f}\n"
+                    f"Orders: {int(result['orders']):,}"
+                )
+
+            if any(word in q for word in [
+                "best", "highest", "profitable"
+            ]):
+                result = city_stats.iloc[-1]
+                return (
+                    f"Best night contribution margin per order: "
+                    f"{city_stats.index[-1]}.\n\n"
+                    f"Average margin per order: ₹{result['avg_margin']:.2f}\n"
+                    f"Total margin: ₹{result['total_margin']:,.2f}"
+                )
+
+            return "Night city-wise contribution margins:\n\n" + city_stats.round(2).to_string()
+
+        return "City contribution margin data is unavailable."
+
+    # --------------------------------------------------------
+    # 5. NIGHT VS DAY PROFITABILITY
+    # --------------------------------------------------------
+
+    if any(word in q for word in [
+        "margin", "profitability", "profitable", "loss", "profit"
+    ]):
+
+        if not {"hour_band", "contribution_margin"}.issubset(d.columns):
+            return "Contribution margin information is unavailable."
+
+        summary = (
+            d.groupby("hour_band")
+            .agg(
+                orders=("_order_key", "nunique"),
+                total_margin=("contribution_margin", "sum"),
+                avg_margin=("contribution_margin", "mean")
+            )
+        )
+
+        return (
+            "Contribution margin comparison:\n\n"
+            + summary.round(2).to_string()
+            + "\n\nA negative average margin means the operation "
+            "loses money per order on average."
+        )
+
+    # --------------------------------------------------------
+    # 6. DELIVERY PERFORMANCE
+    # --------------------------------------------------------
+
+    if any(word in q for word in [
+        "on time", "on-time", "delivery performance", "late delivery"
+    ]):
+
+        if "on_time" not in d.columns:
+            return "On-time delivery information is unavailable."
+
+        result = (
+            d.groupby("hour_band")["on_time"]
+            .apply(
+                lambda x: x.astype(str).str.lower()
+                .isin(["true", "1", "yes"]).mean() * 100
+            )
+        )
+
+        return (
+            "On-time delivery rate by hour band:\n\n"
+            + result.round(2).to_string()
+            + "\n\nHigher percentages indicate better delivery performance."
+        )
+
+    # --------------------------------------------------------
+    # 7. REPEAT CUSTOMER QUESTIONS
+    # --------------------------------------------------------
+
+    if "repeat" in q or "returning customer" in q:
+
+        if "customer_id" not in night.columns:
+            return "Customer information is unavailable."
+
+        customer_orders = night.groupby("customer_id")["_order_key"].nunique()
+
+        repeat_rate = (
+            customer_orders.ge(2).mean() * 100
+            if len(customer_orders) else 0
+        )
+
+        return (
+            f"Night repeat customer rate: {repeat_rate:.2f}%.\n\n"
+            "This represents the share of distinct night customers "
+            "who placed at least two night orders in the selected data."
+        )
+
+    # --------------------------------------------------------
+    # 8. AOV QUESTIONS
+    # --------------------------------------------------------
+
+    if any(word in q for word in [
+        "aov", "average order value", "average spend"
+    ]):
+
+        if "gmv" not in d.columns:
+            return "GMV information is unavailable."
+
+        result = d.groupby("hour_band")["gmv"].mean()
+
+        return (
+            "Average order value by hour band:\n\n"
+            + result.round(2).to_string()
+        )
+
+    # --------------------------------------------------------
+    # 9. ORDER VOLUME QUESTIONS
+    # --------------------------------------------------------
+
+    if any(word in q for word in [
+        "order", "demand", "volume", "how many"
+    ]):
+
+        if "hour_band" in d.columns:
+            result = (
+                d.groupby("hour_band")["_order_key"]
+                .nunique()
+            )
+
+            return (
+                "Orders by hour band:\n\n"
+                + result.to_string()
+                + f"\n\nTotal orders in selected data: "
+                f"{d['_order_key'].nunique():,}"
+            )
+
+    # --------------------------------------------------------
+    # 10. DEFAULT RESPONSE
+    # --------------------------------------------------------
+
+    return (
+        "I couldn't identify that question yet.\n\n"
+        "Try asking:\n"
+        "• Which city has the worst night margin?\n"
+        "• Are night orders profitable?\n"
+        "• Is free delivery profitable?\n"
+        "• What is the night repeat rate?\n"
+        "• Compare weekday and weekend orders.\n"
+        "• What is the four-week forecast?\n"
+        "• What is the on-time delivery rate?"
+    )
+
+
+# ------------------------------------------------------------
+# CHAT INTERFACE
+# ------------------------------------------------------------
+
+if "ask_data_messages" not in st.session_state:
+    st.session_state.ask_data_messages = []
+
+# Display previous messages
+for message in st.session_state.ask_data_messages:
+
+    with st.chat_message(message["role"]):
+        st.markdown(message["content"])
+
+# Ask a new question
+user_question = st.chat_input(
+    "Ask something about Zippto's data..."
+)
+
+if user_question:
+
+    st.session_state.ask_data_messages.append({
+        "role": "user",
+        "content": user_question
+    })
+
+    with st.chat_message("user"):
+        st.markdown(user_question)
+
+    response = answer_zippto_question(user_question, df)
+
+    st.session_state.ask_data_messages.append({
+        "role": "assistant",
+        "content": response
+    })
+
+    with st.chat_message("assistant"):
+        st.markdown(response)
+
+# Clear chat history
+if st.button("Clear Chat History"):
+    st.session_state.ask_data_messages = []
+    st.rerun()
+
+st.caption(
+    "Ask-Data Chat | Answers are calculated from the selected dataset "
+    "or use verified full-project experiment and forecast results."
+)
